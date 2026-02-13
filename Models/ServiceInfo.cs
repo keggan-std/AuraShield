@@ -1,12 +1,11 @@
+#nullable enable
 using System;
 using System.Diagnostics;
 using System.ServiceProcess;
-using CommunityToolkit.Mvvm.ComponentModel; // For ObservableObject and ObservableProperty
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AuraShield.Models
 {
-    // Make ServiceInfo an ObservableObject if its properties need to notify UI on change
-    // without refreshing the entire collection. This is good practice for items in a list.
     public partial class ServiceInfo : ObservableObject
     {
         public string ServiceName { get; set; }
@@ -19,7 +18,7 @@ namespace AuraShield.Models
         public string ParentProcessName { get; set; }
 
         [ObservableProperty]
-        public bool IsBlocked { get; set; } // New property for firewall status
+        public partial bool IsBlocked { get; set; }
 
         public ServiceInfo()
         {
@@ -28,7 +27,6 @@ namespace AuraShield.Models
             ProcessName = string.Empty;
             ExecutablePath = string.Empty;
             ParentProcessName = string.Empty;
-            // IsBlocked is now a public partial property, default will be false
         }
 
         public override string ToString()

@@ -1,0 +1,7 @@
+<Project>
+  <!-- Disable IncrediBuild interception so IDE tools (Copilot) can detect build completion -->
+  <PropertyGroup>
+    <UseIncrediBuild>false</UseIncrediBuild>
+    <IncrediBuildEnabled>false</IncrediBuildEnabled>
+  </PropertyGroup>
+</Project>

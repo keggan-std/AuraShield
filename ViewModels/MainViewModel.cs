@@ -1,3 +1,4 @@
+#nullable enable
 using CommunityToolkit.Mvvm.ComponentModel;
 using System;
 using System.Collections.Generic;
@@ -10,11 +11,10 @@ namespace AuraShield.ViewModels
     public partial class MainViewModel : ObservableObject
     {
         [ObservableProperty]
-        public string WelcomeMessage { get; set; } = "Hello, AuraShield!";
+        public partial string WelcomeMessage { get; set; } = "Hello, AuraShield!";
 
         public MainViewModel()
         {
-            // Constructor for MainViewModel
         }
     }
 }

@@ -2,6 +2,8 @@
 
 A professional Windows desktop application built with WinUI 3 that provides automatic theme scheduling and comprehensive firewall service management.
 
+**Current Version**: 1.0.1
+
 ## Features
 
 ### 🎨 Theme Management
@@ -9,6 +11,7 @@ A professional Windows desktop application built with WinUI 3 that provides auto
 - **Automatic Theme Scheduling**: Automatically switches between light and dark modes based on time of day or user-defined schedules
 - **Manual Theme Control**: Switch between light, dark, and automatic modes at any time
 - **Schedule Configuration**: Set custom time-based theme transitions for your preferred working environment
+- **Real-time Theme Synchronization**: Saves theme preferences and schedules automatically
 
 ### 🔒 Firewall Service Management
 
@@ -26,8 +29,23 @@ A professional Windows desktop application built with WinUI 3 that provides auto
 - **Framework**: .NET 10.0
 - **UI Framework**: WinUI 3
 - **Target Platform**: Windows 10.0.19041.0 and later
-- **Architecture**: MVVM (Model-View-ViewModel)
+- **Architecture**: MVVM (Model-View-ViewModel) with Community Toolkit
 - **Supported Platforms**: x86, x64, ARM64
+- **Language Version**: C# 14.0
+
+## Version History
+
+### v1.0.1 (Current)
+**New Features & Improvements:**
+- ✨ Refactored SettingsViewModel with partial property support for WinUI 3 AOT compatibility
+- 🔧 Fixed nullable reference type handling throughout codebase
+- 📋 Improved MVVM Toolkit integration with proper partial property definitions
+- 🎯 Enhanced theme scheduler service with null-safe operations
+- 🔨 Fixed project configuration issues in solution file
+- 📦 Full support for .NET 10 with platform-specific builds (x86, x64, ARM64)
+
+### v1.0.0
+- Initial release with core theme management and firewall service features
 
 ## Project Structure
 
@@ -60,29 +78,41 @@ AuraShield/
 - Windows 10 (Build 19041) or later
 - .NET 10.0 SDK
 - Visual Studio 2022 or Visual Studio Code with C# extension
+- Administrator privileges (for firewall operations)
 
 ### Installation & Build
 
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/yourusername/AuraShield.git
+git clone https://github.com/keggan-std/AuraShield.git
 cd AuraShield
 ```
 
-2. Restore NuGet packages:
+2. Create and switch to develop branch (if working on new features):
+
+```bash
+git checkout -b develop
+git checkout -b feature/your-feature-name
+```
+
+3. Restore NuGet packages:
 
 ```bash
 dotnet restore
 ```
 
-3. Build the project:
+4. Build the project:
 
 ```bash
-dotnet build
+# Debug build
+dotnet build -c Debug
+
+# Release build
+dotnet build -c Release
 ```
 
-4. Run the application:
+5. Run the application (requires admin privileges):
 
 ```bash
 dotnet run
@@ -111,11 +141,12 @@ dotnet publish -c Release -r win-arm64
 2. Select your preferred theme mode:
     - **Light**: Always use light theme
     - **Dark**: Always use dark theme
-    - **Automatic**: Use scheduled times
-3. If Automatic is selected, set your preferred:
-    - Light mode start time
-    - Dark mode start time
-4. Changes apply immediately
+    - **System Default**: Follow Windows system theme settings
+3. Enable **Scheduled Theme Change** for automatic switching
+4. If enabled, configure:
+    - **Dark Mode Start Time**: When to switch to dark theme
+    - **Dark Mode End Time**: When to switch back to light theme
+5. Changes apply immediately and are saved automatically
 
 ### Firewall Management
 
@@ -130,9 +161,18 @@ dotnet publish -c Release -r win-arm64
     - Block service globally
     - Block parent application entirely
 
-## Testing
+## Build & Development
 
-Run unit tests:
+### Normal Build (Recommended)
+
+Use standard MSBuild for development builds:
+
+```bash
+dotnet build -c Debug
+dotnet build -c Release
+```
+
+### Run Tests
 
 ```bash
 dotnet test
@@ -140,16 +180,29 @@ dotnet test
 
 ## Architecture
 
-The application follows MVVM architecture:
+The application follows MVVM architecture with proper separation of concerns:
 
-- **Views**: XAML-based UI components
-- **ViewModels**: Contain presentation logic and handle user interactions
+- **Views**: XAML-based UI components with data binding
+- **ViewModels**: Contain presentation logic and handle user interactions with MVVM Toolkit
 - **Services**: Encapsulate business logic for themes, firewall, and system monitoring
 - **Models**: Define data structures for services and application state
+- **Converters**: XAML value converters for UI transformations
+
+### Key Improvements in v1.0.1
+
+- **Nullable Reference Types**: Full `#nullable enable` support with proper null checks
+- **Partial Properties**: MVVM Toolkit partial properties for WinRT compatibility
+- **Property Change Subscriptions**: Automatic saving of settings on property changes
+- **Service Architecture**: Clean separation between business logic and UI
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Contributions are welcome! Please follow these steps:
+
+1. Create a feature branch from `develop`: `git checkout -b feature/your-feature`
+2. Commit your changes: `git commit -am 'Add new feature'`
+3. Push to the branch: `git push origin feature/your-feature`
+4. Open a Pull Request to `develop`
 
 ## License
 
@@ -162,3 +215,7 @@ Created as a professional Windows application for system administrators and powe
 ## Support
 
 For issues, questions, or suggestions, please open an issue on the GitHub repository.
+
+## Changelog
+
+All notable changes to this project are documented in the [CHANGELOG.md](CHANGELOG.md) file.

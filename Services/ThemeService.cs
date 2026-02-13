@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.UI; // Added for Colors, WindowId
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Windowing;
@@ -28,9 +29,9 @@ namespace AuraShield.Services
         /// </summary>
         public static AppTheme GetSavedTheme()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ThemeSettingKey, out object themeValue))
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ThemeSettingKey, out object? themeValue))
             {
-                if (Enum.TryParse(themeValue.ToString(), out AppTheme theme))
+                if (themeValue != null && Enum.TryParse(themeValue.ToString(), out AppTheme theme))
                 {
                     return theme;
                 }
@@ -51,9 +52,12 @@ namespace AuraShield.Services
         /// </summary>
         public static bool GetIsScheduleEnabled()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(IsScheduleEnabledKey, out object value))
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(IsScheduleEnabledKey, out object? value))
             {
-                return (bool)value;
+                if (value is bool isEnabled)
+                {
+                    return isEnabled;
+                }
             }
             return false; // Default to disabled
         }
@@ -71,7 +75,7 @@ namespace AuraShield.Services
         /// </summary>
         public static TimeSpan GetDarkModeStartTime()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(DarkModeStartTimeKey, out object value))
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(DarkModeStartTimeKey, out object? value))
             {
                 // TimeSpan is typically stored as a string or a long (ticks)
                 if (value is string timeString && TimeSpan.TryParse(timeString, out TimeSpan time))
@@ -99,7 +103,7 @@ namespace AuraShield.Services
         /// </summary>
         public static TimeSpan GetDarkModeEndTime()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(DarkModeEndTimeKey, out object value))
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(DarkModeEndTimeKey, out object? value))
             {
                 if (value is string timeString && TimeSpan.TryParse(timeString, out TimeSpan time))
                 {

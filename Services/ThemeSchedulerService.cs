@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Threading;
 using Microsoft.UI.Xaml; // For ApplicationTheme
@@ -27,7 +28,7 @@ namespace AuraShield.Services
             _timer = null;
         }
 
-        private void CheckThemeSchedule(object state)
+        private void CheckThemeSchedule(object? state)
         {
             if (!ThemeService.GetIsScheduleEnabled())
             {

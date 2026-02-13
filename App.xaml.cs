@@ -1,3 +1,4 @@
+#nullable enable
 using AuraShield.Services;
 using AuraShield.Views; // For MainPage
 using Microsoft.UI.Xaml;
