@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "AuraShield (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "AuraShield (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

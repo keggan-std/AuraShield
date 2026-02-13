@@ -1,0 +1,51 @@
+<Page
+    x:Class="AuraShield.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewmodels="using:AuraShield.ViewModels"
+    xmlns:services="using:AuraShield.Services"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance Type=viewmodels:SettingsViewModel}">
+
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Spacing="10" Margin="20" Grid.Row="0">
+            <TextBlock Text="Theme Settings" Style="{StaticResource TitleTextBlockStyle}"/>
+            <RadioButtons Header="Choose your application theme:"
+                          SelectedItem="{x:Bind ViewModel.SelectedTheme, Mode=TwoWay}">
+                <RadioButton Content="System Default"
+                             Tag="{x:Bind services:AppTheme.Default}"
+                             Command="{x:Bind ViewModel.ChangeThemeCommand}"
+                             CommandParameter="{x:Bind services:AppTheme.Default}"/>
+                <RadioButton Content="Light"
+                             Tag="{x:Bind services:AppTheme.Light}"
+                             Command="{x:Bind ViewModel.ChangeThemeCommand}"
+                             CommandParameter="{x:Bind services:AppTheme.Light}"/>
+                <RadioButton Content="Dark"
+                             Tag="{x:Bind services:AppTheme.Dark}"
+                             Command="{x:Bind ViewModel.ChangeThemeCommand}"
+                             CommandParameter="{x:Bind services:AppTheme.Dark}"/>
+            </RadioButtons>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,20,0,0">
+                <ToggleSwitch Header="Enable Scheduled Theme Change"
+                              IsOn="{x:Bind ViewModel.IsScheduleEnabled, Mode=TwoWay}"
+                              Toggled="{x:Bind ViewModel.SaveScheduleSettingsCommand}"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+                <TimePicker Header="Dark Mode Start Time"
+                            SelectedTime="{x:Bind ViewModel.DarkModeStartTime, Mode=TwoWay}"
+                            IsEnabled="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}"
+                            SelectedTimeChanged="{x:Bind ViewModel.SaveScheduleSettingsCommand}"/>
+                <TimePicker Header="Dark Mode End Time"
+                            SelectedTime="{x:Bind ViewModel.DarkModeEndTime, Mode=TwoWay}"
+                            IsEnabled="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}"
+                            SelectedTimeChanged="{x:Bind ViewModel.SaveScheduleSettingsCommand}"/>
+            </StackPanel>
+        </StackPanel>
+        <!-- Add more settings here later -->
+        <Border Grid.Row="1" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"/>
+    </Grid>
+</Page>
