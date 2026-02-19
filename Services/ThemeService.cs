@@ -2,11 +2,13 @@
 using Microsoft.UI; // Added for Colors, WindowId
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Windowing;
-using Windows.Storage;
 using Windows.UI.ViewManagement;
 using Windows.UI; // For UIColorType.Background
 using WinRT.Interop;
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
 
 namespace AuraShield.Services
 {
@@ -24,17 +26,59 @@ namespace AuraShield.Services
         private const string DarkModeStartTimeKey = "DarkModeStartTime";
         private const string DarkModeEndTimeKey = "DarkModeEndTime";
 
+        private static readonly string SettingsFilePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AuraShield",
+            "settings.json");
+
+        private static Dictionary<string, string> LoadSettings()
+        {
+            try
+            {
+                if (File.Exists(SettingsFilePath))
+                {
+                    string json = File.ReadAllText(SettingsFilePath);
+                    return JsonSerializer.Deserialize<Dictionary<string, string>>(json)
+                           ?? new Dictionary<string, string>();
+                }
+            }
+            catch
+            {
+                // If the file is corrupted, start fresh
+            }
+            return new Dictionary<string, string>();
+        }
+
+        private static void SaveSetting(string key, string value)
+        {
+            var settings = LoadSettings();
+            settings[key] = value;
+
+            string? directory = Path.GetDirectoryName(SettingsFilePath);
+            if (directory != null && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(SettingsFilePath, json);
+        }
+
+        private static string? GetSetting(string key)
+        {
+            var settings = LoadSettings();
+            return settings.TryGetValue(key, out string? value) ? value : null;
+        }
+
         /// <summary>
         /// Gets the currently saved theme preference.
         /// </summary>
         public static AppTheme GetSavedTheme()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ThemeSettingKey, out object? themeValue))
+            string? themeValue = GetSetting(ThemeSettingKey);
+            if (themeValue != null && Enum.TryParse(themeValue, out AppTheme theme))
             {
-                if (themeValue != null && Enum.TryParse(themeValue.ToString(), out AppTheme theme))
-                {
-                    return theme;
-                }
+                return theme;
             }
             return AppTheme.Default; // Default to system theme if not set or invalid
         }
@@ -44,7 +88,7 @@ namespace AuraShield.Services
         /// </summary>
         public static void SaveTheme(AppTheme theme)
         {
-            ApplicationData.Current.LocalSettings.Values[ThemeSettingKey] = theme.ToString();
+            SaveSetting(ThemeSettingKey, theme.ToString());
         }
 
         /// <summary>
@@ -52,12 +96,10 @@ namespace AuraShield.Services
         /// </summary>
         public static bool GetIsScheduleEnabled()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(IsScheduleEnabledKey, out object? value))
+            string? value = GetSetting(IsScheduleEnabledKey);
+            if (value != null && bool.TryParse(value, out bool isEnabled))
             {
-                if (value is bool isEnabled)
-                {
-                    return isEnabled;
-                }
+                return isEnabled;
             }
             return false; // Default to disabled
         }
@@ -67,7 +109,7 @@ namespace AuraShield.Services
         /// </summary>
         public static void SaveIsScheduleEnabled(bool isEnabled)
         {
-            ApplicationData.Current.LocalSettings.Values[IsScheduleEnabledKey] = isEnabled;
+            SaveSetting(IsScheduleEnabledKey, isEnabled.ToString());
         }
 
         /// <summary>
@@ -75,17 +117,10 @@ namespace AuraShield.Services
         /// </summary>
         public static TimeSpan GetDarkModeStartTime()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(DarkModeStartTimeKey, out object? value))
+            string? value = GetSetting(DarkModeStartTimeKey);
+            if (value != null && TimeSpan.TryParse(value, out TimeSpan time))
             {
-                // TimeSpan is typically stored as a string or a long (ticks)
-                if (value is string timeString && TimeSpan.TryParse(timeString, out TimeSpan time))
-                {
-                    return time;
-                }
-                else if (value is long ticks)
-                {
-                    return TimeSpan.FromTicks(ticks);
-                }
+                return time;
             }
             return new TimeSpan(18, 0, 0); // Default to 6 PM
         }
@@ -95,7 +130,7 @@ namespace AuraShield.Services
         /// </summary>
         public static void SaveDarkModeStartTime(TimeSpan time)
         {
-            ApplicationData.Current.LocalSettings.Values[DarkModeStartTimeKey] = time.ToString(); // Store as string for easier reading
+            SaveSetting(DarkModeStartTimeKey, time.ToString());
         }
 
         /// <summary>
@@ -103,16 +138,10 @@ namespace AuraShield.Services
         /// </summary>
         public static TimeSpan GetDarkModeEndTime()
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(DarkModeEndTimeKey, out object? value))
+            string? value = GetSetting(DarkModeEndTimeKey);
+            if (value != null && TimeSpan.TryParse(value, out TimeSpan time))
             {
-                if (value is string timeString && TimeSpan.TryParse(timeString, out TimeSpan time))
-                {
-                    return time;
-                }
-                else if (value is long ticks)
-                {
-                    return TimeSpan.FromTicks(ticks);
-                }
+                return time;
             }
             return new TimeSpan(6, 0, 0); // Default to 6 AM
         }
@@ -122,7 +151,7 @@ namespace AuraShield.Services
         /// </summary>
         public static void SaveDarkModeEndTime(TimeSpan time)
         {
-            ApplicationData.Current.LocalSettings.Values[DarkModeEndTimeKey] = time.ToString(); // Store as string
+            SaveSetting(DarkModeEndTimeKey, time.ToString());
         }
 
         /// <summary>
