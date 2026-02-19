@@ -2,12 +2,7 @@
 using AuraShield.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.UI.Xaml;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace AuraShield.ViewModels
 {
@@ -54,20 +49,11 @@ namespace AuraShield.ViewModels
         [RelayCommand]
         private void ChangeTheme(AppTheme newTheme)
         {
-            if (SelectedTheme != newTheme)
-            {
-                SelectedTheme = newTheme;
-                ThemeService.SaveTheme(newTheme);
+            if (SelectedTheme == newTheme) return;
 
-                ThemeService.SetApplicationTheme(newTheme);
-
-                System.Diagnostics.Debug.WriteLine($"Theme changed to {newTheme}. A restart might be required for full effect.");
-            }
-        }
-
-        public ApplicationTheme CurrentApplicationTheme
-        {
-            get => (App.Current as App)?.RequestedTheme ?? ApplicationTheme.Light;
+            SelectedTheme = newTheme;
+            ThemeService.SaveTheme(newTheme);
+            ThemeService.SetApplicationTheme(newTheme);
         }
     }
 }

@@ -155,34 +155,33 @@ namespace AuraShield.Services
         }
 
         /// <summary>
-        /// Applies the specified theme to the current application.
-        /// This method should ideally be called at application startup.
-        /// Changes at runtime require a restart for full effect.
+        /// Applies the specified theme. At startup (before window creation), sets
+        /// Application.RequestedTheme. At runtime, sets the theme on the window's
+        /// root FrameworkElement and updates the title bar.
         /// </summary>
         public static void SetApplicationTheme(AppTheme theme)
         {
-            if (App.Current is App app)
+            if (App.Current is not App app) return;
+
+            ElementTheme elementTheme = theme switch
             {
-                ApplicationTheme requestedTheme = ApplicationTheme.Light; // Default WinUI theme
-                switch (theme)
-                {
-                    case AppTheme.Light:
-                        requestedTheme = ApplicationTheme.Light;
-                        break;
-                    case AppTheme.Dark:
-                        requestedTheme = ApplicationTheme.Dark;
-                        break;
-                    case AppTheme.Default:
-                        // WinUI's default is Light, so setting it to Light here will make it follow system if system is Light,
-                        // but if system is Dark, it will be Light. To truly follow system,
-                        // we need to detect system theme here or handle it in App.xaml.cs.
-                        // For simplicity at startup, we'll let WinUI handle 'Default' as its default (Light)
-                        // and allow the system theme detection to override for accurate 'Default' behavior later.
-                        // For setting at runtime, we would use GetSystemTheme.
-                        requestedTheme = GetSystemTheme() == ElementTheme.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
-                        break;
-                }
-                app.RequestedTheme = requestedTheme;
+                AppTheme.Light => ElementTheme.Light,
+                AppTheme.Dark => ElementTheme.Dark,
+                _ => GetSystemTheme()
+            };
+
+            if (app.MainWindow?.Content is FrameworkElement rootElement)
+            {
+                // Runtime: apply on root element (Application.RequestedTheme is immutable after window creation)
+                rootElement.RequestedTheme = elementTheme;
+                SetTitleBarTheme(app.MainWindow);
+            }
+            else
+            {
+                // Startup: set on Application before window is created
+                app.RequestedTheme = elementTheme == ElementTheme.Dark
+                    ? ApplicationTheme.Dark
+                    : ApplicationTheme.Light;
             }
         }
 
@@ -206,32 +205,26 @@ namespace AuraShield.Services
         /// <param name="window">The active WinUI window.</param>
         public static void SetTitleBarTheme(Window window)
         {
-            if (window != null) // Removed AppWindowTitleBar.IsSupported
+            if (window == null) return;
+
+            IntPtr hWnd = WindowNative.GetWindowHandle(window);
+            WindowId windowId = Win32Interop.GetWindowIdFromWindow(hWnd);
+            AppWindow? appWindow = AppWindow.GetFromWindowId(windowId);
+
+            if (appWindow?.TitleBar != null)
             {
-                IntPtr hWnd = WindowNative.GetWindowHandle(window);
-                WindowId windowId = Win32Interop.GetWindowIdFromWindow(hWnd);
-                AppWindow? appWindow = AppWindow.GetFromWindowId(windowId); // Made nullable
+                var titleBar = appWindow.TitleBar;
+                titleBar.ExtendsContentIntoTitleBar = true;
 
-                if (appWindow?.TitleBar != null) // Used null-conditional operator
-                {
-                    var titleBar = appWindow.TitleBar;
-                    // Ensure ExtendsContentIntoTitleBar is true to allow theme customization
-                    titleBar.ExtendsContentIntoTitleBar = true;
+                // Derive theme from the root element (reflects runtime changes)
+                // rather than Application.RequestedTheme (which is immutable after startup)
+                bool isDark = window.Content is FrameworkElement root
+                    ? root.RequestedTheme == ElementTheme.Dark
+                    : (App.Current as App)?.RequestedTheme == ApplicationTheme.Dark;
 
-                    ApplicationTheme currentAppTheme = ApplicationTheme.Light; // Default
-                    if (App.Current is App appInstance)
-                    {
-                        currentAppTheme = appInstance.RequestedTheme;
-                    }
-                    
-                    // Cast ApplicationTheme to TitleBarTheme
-                    titleBar.PreferredTheme = (TitleBarTheme)(int)currentAppTheme;
-
-                    // Workaround for known issues where ButtonBackgroundColor might not update
-                    // Setting to Transparent allows the system to draw the buttons correctly based on PreferredTheme.
-                    titleBar.ButtonBackgroundColor = Colors.Transparent;
-                    titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-                }
+                titleBar.PreferredTheme = isDark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+                titleBar.ButtonBackgroundColor = Colors.Transparent;
+                titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
             }
         }
     }

@@ -4,45 +4,58 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:viewmodels="using:AuraShield.ViewModels"
     xmlns:models="using:AuraShield.Models"
     xmlns:converters="using:AuraShield.Converters"
-    mc:Ignorable="d"
-    d:DataContext="{d:DesignInstance Type=viewmodels:FirewallViewModel}">
+    mc:Ignorable="d">
     <Page.Resources>
         <converters:BoolToBlockedTextConverter x:Key="BoolToBlockedTextConverter"/>
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto, *">
-        <StackPanel Spacing="10" Margin="20" Grid.Row="0">
+    <Grid RowDefinitions="Auto, Auto, *">
+        <!-- Header -->
+        <StackPanel Spacing="8" Margin="24,24,24,12" Grid.Row="0">
             <TextBlock Text="Firewall Management" Style="{StaticResource TitleTextBlockStyle}"/>
-            <Button Content="Refresh Services" Command="{x:Bind ViewModel.LoadServicesCommand}"/>
+            <TextBlock Text="Monitor and control network access for Windows services."
+                       Opacity="0.7" Style="{StaticResource BodyTextBlockStyle}" />
+            <Button Content="Refresh Services"
+                    Command="{x:Bind ViewModel.LoadServicesCommand}"
+                    Style="{StaticResource PrimaryAction}"
+                    Margin="0,4,0,0"/>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <ListView ItemsSource="{x:Bind ViewModel.Services, Mode=OneWay}"
-                      SelectionMode="None">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="models:ServiceInfo">
-                        <Grid ColumnDefinitions="*, Auto, Auto">
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="{x:Bind DisplayName}" FontWeight="Bold"/>
-                                <TextBlock Text="{x:Bind ServiceName}" FontSize="12" Opacity="0.7"/>
-                                <TextBlock Text="{x:Bind ProcessName, Mode=OneWay}" FontSize="12" Opacity="0.7"/>
-                                <TextBlock Text="{x:Bind ExecutablePath, Mode=OneWay}" FontSize="12" Opacity="0.7"/>
-                                <TextBlock Text="{x:Bind ParentProcessName, Mode=OneWay}" FontSize="12" Opacity="0.7"/>
-                            </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsOn="{x:Bind IsBlocked, Mode=TwoWay}"
-                                          Toggled="ServiceBlockingToggle_Toggled"/>
-                            <TextBlock Grid.Column="2"
-                                       Text="{x:Bind IsBlocked, Converter={StaticResource BoolToBlockedTextConverter}, Mode=OneWay}"
-                                       VerticalAlignment="Center"
-                                       Margin="10,0,0,0"/>
-                        </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-        </ScrollViewer>
+        <!-- Loading Indicator -->
+        <ProgressBar Grid.Row="1"
+                     IsIndeterminate="True"
+                     Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                     Margin="24,0" />
+
+        <!-- Service List -->
+        <ListView Grid.Row="2"
+                  ItemsSource="{x:Bind ViewModel.Services, Mode=OneWay}"
+                  SelectionMode="None"
+                  Padding="24,8,24,24">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="models:ServiceInfo">
+                    <Grid ColumnDefinitions="*, Auto, Auto" Padding="0,8">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="{x:Bind DisplayName}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{x:Bind ServiceName}" FontSize="12" Opacity="0.6"/>
+                            <TextBlock Text="{x:Bind ExecutablePath, Mode=OneWay}" FontSize="11"
+                                       Opacity="0.5" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1"
+                                      IsOn="{x:Bind IsBlocked, Mode=TwoWay}"
+                                      Toggled="ServiceBlockingToggle_Toggled"
+                                      VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2"
+                                   Text="{x:Bind IsBlocked, Converter={StaticResource BoolToBlockedTextConverter}, Mode=OneWay}"
+                                   VerticalAlignment="Center"
+                                   Margin="8,0,0,0"
+                                   FontWeight="SemiBold"
+                                   Opacity="0.8"/>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
     </Grid>
 </Page>

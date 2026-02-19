@@ -1,7 +1,6 @@
+using AuraShield.Services;
 using AuraShield.ViewModels;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Navigation;
 
 namespace AuraShield.Views
 {
@@ -14,14 +13,18 @@ namespace AuraShield.Views
             this.InitializeComponent();
             ViewModel = new SettingsViewModel();
             this.DataContext = ViewModel;
+
+            // Set initial radio button selection to match saved theme
+            ThemeRadioButtons.SelectedIndex = (int)ViewModel.SelectedTheme;
         }
 
-        protected override void OnNavigatedTo(NavigationEventArgs e)
+        private void ThemeRadioButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            base.OnNavigatedTo(e);
-            // Optionally refresh theme selection in UI if system theme changed
-            // This might involve calling a method on the ViewModel to re-evaluate SelectedTheme
-            // or simply relying on the TwoWay binding if a property in ViewModel is ObservableProperty.
+            if (ThemeRadioButtons.SelectedIndex >= 0)
+            {
+                var newTheme = (AppTheme)ThemeRadioButtons.SelectedIndex;
+                ViewModel.ChangeThemeCommand.Execute(newTheme);
+            }
         }
     }
 }
