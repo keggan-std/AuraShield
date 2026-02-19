@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
-using WindowsFirewallHelper;
 
 namespace AuraShield.ViewModels
 {
@@ -63,7 +62,7 @@ namespace AuraShield.ViewModels
         {
             if (service == null || string.IsNullOrEmpty(service.ServiceName)) return;
 
-            _firewallService.RemoveServiceRule($"AuraShield_Service_{service.ServiceName}");
+            _firewallService.RemoveAllServiceRules(service.ServiceName);
             service.IsBlocked = false;
             OnPropertyChanged(nameof(Services));
         }

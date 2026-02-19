@@ -1,17 +1,36 @@
-using AuraShield.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 
 namespace AuraShield.Views
 {
-    /// <summary>
-    /// A simple page that can be used on its own or navigated to within a Frame.
-    /// </summary>
     public partial class MainPage : Page
     {
         public MainPage()
         {
             this.InitializeComponent();
-            this.DataContext = new MainViewModel();
+            // Select the first menu item (Home) on load
+            NavView.SelectedItem = NavView.MenuItems[0];
+        }
+
+        private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+        {
+            if (args.IsSettingsSelected)
+            {
+                ContentFrame.Navigate(typeof(SettingsPage));
+                return;
+            }
+
+            if (args.SelectedItemContainer is NavigationViewItem item && item.Tag is string tag)
+            {
+                switch (tag)
+                {
+                    case "HomePage":
+                        ContentFrame.Navigate(typeof(HomePage));
+                        break;
+                    case "FirewallPage":
+                        ContentFrame.Navigate(typeof(FirewallPage));
+                        break;
+                }
+            }
         }
     }
 }

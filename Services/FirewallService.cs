@@ -137,13 +137,14 @@ namespace AuraShield.Services
         /// <returns>True if successful, false otherwise.</returns>
         public bool AddOrUpdateServiceRule(string serviceName, bool allow, int direction)
         {
-            string ruleName = $"{FirewallRulePrefix}Service_{Guid.NewGuid():N}"; // Unique rule name
+            string directionSuffix = direction == 1 ? "In" : "Out";
+            string ruleName = $"{FirewallRulePrefix}Service_{serviceName}_{directionSuffix}";
             try
             {
                 Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
                 dynamic firewallPolicy = Activator.CreateInstance(policyType);
 
-                // Remove existing rules for this service name
+                // Remove existing rule with the same name
                 var existingRule = GetServiceRuleByName(firewallPolicy, ruleName);
                 if (existingRule != null)
                 {
@@ -205,6 +206,46 @@ namespace AuraShield.Services
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error removing service firewall rule '{ruleName}': {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Removes all AuraShield firewall rules for a given service name.
+        /// </summary>
+        public bool RemoveAllServiceRules(string serviceName)
+        {
+            try
+            {
+                Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+                dynamic firewallPolicy = Activator.CreateInstance(policyType);
+
+                var ruleNamesToRemove = new System.Collections.Generic.List<string>();
+                foreach (dynamic rule in firewallPolicy.Rules)
+                {
+                    string name = (string)rule.Name;
+                    if (name.StartsWith(FirewallRulePrefix) &&
+                        ((string)rule.ServiceName).Equals(serviceName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ruleNamesToRemove.Add(name);
+                    }
+                }
+
+                foreach (string name in ruleNamesToRemove)
+                {
+                    firewallPolicy.Rules.Remove(name);
+                    System.Diagnostics.Debug.WriteLine($"Removed service firewall rule '{name}'.");
+                }
+                return true;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Firewall access denied. Run as administrator. Error: {ex.Message}");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error removing service firewall rules for {serviceName}: {ex.Message}");
                 return false;
             }
         }
