@@ -6,56 +6,205 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:AuraShield.Models"
     xmlns:converters="using:AuraShield.Converters"
+    xmlns:local="using:AuraShield.Views"
     mc:Ignorable="d">
     <Page.Resources>
-        <converters:BoolToBlockedTextConverter x:Key="BoolToBlockedTextConverter"/>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
+        <local:FirewallItemTemplateSelector x:Key="ItemTemplateSelector"
+                                            ServiceTemplate="{StaticResource ServiceItemTemplate}"
+                                            GroupTemplate="{StaticResource GroupItemTemplate}"/>
+
+        <!-- Service Item Template -->
+        <DataTemplate x:Key="ServiceItemTemplate">
+            <Grid ColumnDefinitions="Auto, *, Auto, Auto" Padding="4,6" ColumnSpacing="10">
+                <!-- Status dot -->
+                <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center"
+                         Fill="{Binding Status, Converter={StaticResource StatusColorConverter}}"/>
+                <!-- Info -->
+                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <Border Background="{ThemeResource SystemFillColorNeutralBackgroundBrush}"
+                                CornerRadius="4" Padding="6,1"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding StartMode}" FontSize="11" Opacity="0.7"/>
+                        </Border>
+                        <!-- Importance badge -->
+                        <Border CornerRadius="4" Padding="6,1"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding Importance, Converter={StaticResource ImportanceVisibilityConverter}}"
+                                Background="{Binding Importance, Converter={StaticResource ImportanceColorConverter}}"
+                                ToolTipService.ToolTip="{Binding Importance, Converter={StaticResource ImportanceTooltipConverter}}">
+                            <TextBlock Text="{Binding Importance, Converter={StaticResource ImportanceBadgeConverter}}"
+                                       FontSize="11" FontWeight="SemiBold"
+                                       Foreground="White"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding ServiceName}" FontSize="12" Opacity="0.5"/>
+                </StackPanel>
+                <!-- Info flyout button -->
+                <Button Grid.Column="2" VerticalAlignment="Center" Padding="4"
+                        Background="Transparent" BorderThickness="0">
+                    <FontIcon Glyph="&#xE946;" FontSize="14"/>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel Spacing="6" MaxWidth="350">
+                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.8"
+                                           FontSize="12"/>
+                                <StackPanel Spacing="2">
+                                    <TextBlock FontSize="11" Opacity="0.6" TextWrapping="Wrap">
+                                        <Run Text="Path: "/><Run Text="{Binding ExecutablePath}"/>
+                                    </TextBlock>
+                                    <TextBlock FontSize="11" Opacity="0.6">
+                                        <Run Text="Company: "/><Run Text="{Binding CompanyName}"/>
+                                    </TextBlock>
+                                    <TextBlock FontSize="11" Opacity="0.6">
+                                        <Run Text="Start Mode: "/><Run Text="{Binding StartMode}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <!-- Toggle -->
+                <ToggleSwitch Grid.Column="3"
+                              IsOn="{Binding IsBlocked, Mode=OneWay}"
+                              Toggled="ServiceToggle_Toggled"
+                              VerticalAlignment="Center"
+                              MinWidth="0"
+                              OffContent="" OnContent=""/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Group Header Template -->
+        <DataTemplate x:Key="GroupItemTemplate">
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                <Expander.Header>
+                    <Grid ColumnDefinitions="*, Auto, Auto" ColumnSpacing="8">
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding GroupDisplayName}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding CompanyName}" FontSize="12" Opacity="0.5"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.5"/>
+                        </StackPanel>
+                        <!-- Info flyout -->
+                        <Button Grid.Column="1" VerticalAlignment="Center" Padding="4"
+                                Background="Transparent" BorderThickness="0">
+                            <FontIcon Glyph="&#xE946;" FontSize="14"/>
+                            <Button.Flyout>
+                                <Flyout>
+                                    <StackPanel Spacing="6" MaxWidth="350">
+                                        <TextBlock Text="{Binding GroupDisplayName}" FontWeight="SemiBold"/>
+                                        <TextBlock FontSize="11" Opacity="0.6" TextWrapping="Wrap">
+                                            <Run Text="Path: "/><Run Text="{Binding ExecutablePath}"/>
+                                        </TextBlock>
+                                        <TextBlock FontSize="11" Opacity="0.6">
+                                            <Run Text="Company: "/><Run Text="{Binding CompanyName}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <!-- Group toggle -->
+                        <ToggleSwitch Grid.Column="2"
+                                      IsOn="{Binding IsBlocked, Mode=OneWay}"
+                                      Toggled="GroupToggle_Toggled"
+                                      VerticalAlignment="Center"
+                                      MinWidth="0"
+                                      OffContent="" OnContent=""/>
+                    </Grid>
+                </Expander.Header>
+                <Expander.Content>
+                    <ListView ItemsSource="{Binding Children}"
+                              SelectionMode="None"
+                              ItemTemplate="{StaticResource ServiceItemTemplate}"
+                              Padding="0,4,0,0"/>
+                </Expander.Content>
+            </Expander>
+        </DataTemplate>
+
+        <converters:StatusColorConverter x:Key="StatusColorConverter"/>
+        <converters:ImportanceBadgeConverter x:Key="ImportanceBadgeConverter"/>
+        <converters:ImportanceColorConverter x:Key="ImportanceColorConverter"/>
+        <converters:ImportanceVisibilityConverter x:Key="ImportanceVisibilityConverter"/>
+        <converters:ImportanceTooltipConverter x:Key="ImportanceTooltipConverter"/>
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto, Auto, *">
+    <Grid RowDefinitions="Auto, Auto, Auto, *">
         <!-- Header -->
-        <StackPanel Spacing="8" Margin="24,24,24,12" Grid.Row="0">
-            <TextBlock Text="Firewall Management" Style="{StaticResource TitleTextBlockStyle}"/>
-            <TextBlock Text="Monitor and control network access for Windows services."
-                       Opacity="0.7" Style="{StaticResource BodyTextBlockStyle}" />
-            <Button Content="Refresh Services"
-                    Command="{x:Bind ViewModel.LoadServicesCommand}"
-                    Style="{StaticResource PrimaryAction}"
-                    Margin="0,4,0,0"/>
-        </StackPanel>
+        <Grid ColumnDefinitions="*, Auto" Margin="32,28,32,12" Grid.Row="0">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Firewall Management" Style="{StaticResource TitleTextBlockStyle}"/>
+                <TextBlock Text="Monitor and control network access for Windows services."
+                           Opacity="0.7" Style="{StaticResource BodyTextBlockStyle}" />
+            </StackPanel>
+            <Button Grid.Column="1" VerticalAlignment="Top"
+                    Command="{x:Bind ViewModel.RefreshServicesCommand}"
+                    ToolTipService.ToolTip="Refresh from system">
+                <SymbolIcon Symbol="Refresh"/>
+            </Button>
+        </Grid>
+
+        <!-- Search + Filter bar -->
+        <Grid Grid.Row="1" ColumnDefinitions="*, Auto" Margin="32,0,32,8" ColumnSpacing="12">
+            <AutoSuggestBox x:Name="SearchBox"
+                            PlaceholderText="Search services..."
+                            QueryIcon="Find"
+                            TextChanged="SearchBox_TextChanged"/>
+            <ComboBox Grid.Column="1" x:Name="StatusFilterCombo"
+                      SelectedIndex="{x:Bind ViewModel.SelectedStatusFilterIndex, Mode=TwoWay}"
+                      MinWidth="140">
+                <ComboBoxItem Content="All"/>
+                <ComboBoxItem Content="Running"/>
+                <ComboBoxItem Content="Stopped"/>
+                <ComboBoxItem Content="Auto-start"/>
+            </ComboBox>
+        </Grid>
 
         <!-- Loading Indicator -->
-        <ProgressBar Grid.Row="1"
+        <ProgressBar Grid.Row="2"
                      IsIndeterminate="True"
                      Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-                     Margin="24,0" />
+                     Margin="32,0" />
 
-        <!-- Service List -->
-        <ListView Grid.Row="2"
-                  ItemsSource="{x:Bind ViewModel.Services, Mode=OneWay}"
-                  SelectionMode="None"
-                  Padding="24,8,24,24">
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="models:ServiceInfo">
-                    <Grid ColumnDefinitions="*, Auto, Auto" Padding="0,8">
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock Text="{x:Bind DisplayName}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{x:Bind ServiceName}" FontSize="12" Opacity="0.6"/>
-                            <TextBlock Text="{x:Bind ExecutablePath, Mode=OneWay}" FontSize="11"
-                                       Opacity="0.5" TextTrimming="CharacterEllipsis"/>
+        <!-- Service Lists -->
+        <ScrollViewer Grid.Row="3" Padding="32,8,32,24">
+            <StackPanel Spacing="12">
+                <!-- Allowed Section -->
+                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="True">
+                    <Expander.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE73E;" FontSize="16" Foreground="Green"/>
+                            <TextBlock Text="Allowed" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AllowedCountText" Opacity="0.6" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <ToggleSwitch Grid.Column="1"
-                                      IsOn="{x:Bind IsBlocked, Mode=TwoWay}"
-                                      Toggled="ServiceBlockingToggle_Toggled"
-                                      VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2"
-                                   Text="{x:Bind IsBlocked, Converter={StaticResource BoolToBlockedTextConverter}, Mode=OneWay}"
-                                   VerticalAlignment="Center"
-                                   Margin="8,0,0,0"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.8"/>
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+                    </Expander.Header>
+                    <ListView x:Name="AllowedList"
+                              ItemsSource="{x:Bind ViewModel.AllowedDisplayItems, Mode=OneWay}"
+                              ItemTemplateSelector="{StaticResource ItemTemplateSelector}"
+                              SelectionMode="None"/>
+                </Expander>
+
+                <!-- Blocked Section -->
+                <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="True">
+                    <Expander.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE711;" FontSize="16" Foreground="Red"/>
+                            <TextBlock Text="Blocked / Restricted" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="BlockedSectionCountText" Opacity="0.6" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Expander.Header>
+                    <ListView x:Name="BlockedList"
+                              ItemsSource="{x:Bind ViewModel.BlockedDisplayItems, Mode=OneWay}"
+                              ItemTemplateSelector="{StaticResource ItemTemplateSelector}"
+                              SelectionMode="None"/>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>

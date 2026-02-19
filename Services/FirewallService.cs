@@ -1,7 +1,8 @@
+#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using WindowsFirewallHelper;
-using WindowsFirewallHelper.FirewallRules;
 
 namespace AuraShield.Services
 {
@@ -12,50 +13,33 @@ namespace AuraShield.Services
         /// <summary>
         /// Adds or updates an application firewall rule to block/allow network access.
         /// </summary>
-        /// <param name="appPath">The full path to the application executable.</param>
-        /// <param name="allow">True to allow, false to block.</param>
-        /// <param name="direction">Inbound or Outbound.</param>
-        /// <returns>True if successful, false otherwise.</returns>
         public bool AddOrUpdateApplicationRule(string appPath, bool allow, FirewallDirection direction)
         {
-            string ruleName = $"{FirewallRulePrefix}App_{Guid.NewGuid():N}"; // Unique rule name
-
+            string ruleName = $"{FirewallRulePrefix}App_{Guid.NewGuid():N}";
             try
             {
-                // Remove existing rules for this app path to avoid duplicates if updating
                 var existingRules = FirewallManager.Instance.Rules
-                    .Where(r => r.ApplicationName != null && 
+                    .Where(r => r.ApplicationName != null &&
                                 r.ApplicationName.Equals(appPath, StringComparison.OrdinalIgnoreCase) &&
                                 r.Name.StartsWith(FirewallRulePrefix))
                     .ToList();
-                
+
                 foreach (var rule in existingRules)
                 {
                     FirewallManager.Instance.Rules.Remove(rule);
                 }
 
                 var action = allow ? FirewallAction.Allow : FirewallAction.Block;
-
-                var newRule = FirewallManager.Instance.CreateApplicationRule(
-                    ruleName,
-                    action,
-                    appPath
-                );
+                var newRule = FirewallManager.Instance.CreateApplicationRule(ruleName, action, appPath);
                 newRule.Direction = direction;
                 newRule.IsEnable = true;
 
                 FirewallManager.Instance.Rules.Add(newRule);
-                System.Diagnostics.Debug.WriteLine($"{(allow ? "Allowed" : "Blocked")} {appPath} ({direction}) via firewall rule '{newRule.Name}'.");
                 return true;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Firewall access denied. Run as administrator. Error: {ex.Message}");
-                return false;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error adding/updating application firewall rule for {appPath}: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Error managing application firewall rule for {appPath}: {ex.Message}");
                 return false;
             }
         }
@@ -63,35 +47,21 @@ namespace AuraShield.Services
         /// <summary>
         /// Removes an application firewall rule based on the application path.
         /// </summary>
-        /// <param name="appPath">The full path to the application executable.</param>
-        /// <returns>True if successful, false otherwise.</returns>
         public bool RemoveApplicationRule(string appPath)
         {
             try
             {
                 var rulesToRemove = FirewallManager.Instance.Rules
                     .Where(r => r.ApplicationName != null &&
-                                r.ApplicationName.Equals(appPath, StringComparison.OrdinalIgnoreCase) && 
+                                r.ApplicationName.Equals(appPath, StringComparison.OrdinalIgnoreCase) &&
                                 r.Name.StartsWith(FirewallRulePrefix))
-                    .ToList(); // ToList to avoid modifying collection during iteration
-
-                if (!rulesToRemove.Any())
-                {
-                    System.Diagnostics.Debug.WriteLine($"No AuraShield application firewall rules found for {appPath}.");
-                    return true; // Consider it successful if no rules to remove
-                }
+                    .ToList();
 
                 foreach (var rule in rulesToRemove)
                 {
                     FirewallManager.Instance.Rules.Remove(rule);
-                    System.Diagnostics.Debug.WriteLine($"Removed application firewall rule '{rule.Name}'.");
                 }
                 return true;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Firewall access denied. Run as administrator. Error: {ex.Message}");
-                return false;
             }
             catch (Exception ex)
             {
@@ -103,8 +73,6 @@ namespace AuraShield.Services
         /// <summary>
         /// Checks if an application is currently blocked by an AuraShield firewall rule.
         /// </summary>
-        /// <param name="appPath">The full path to the application executable.</param>
-        /// <returns>True if blocked, false otherwise.</returns>
         public bool IsApplicationBlocked(string appPath)
         {
             try
@@ -119,93 +87,51 @@ namespace AuraShield.Services
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error checking application firewall status for {appPath}: {ex.Message}");
-                return false; // Assume not blocked on error
+                return false;
             }
         }
 
-        // --- Service-specific Firewall Rules (using COM API via dynamic) ---
-        // Using dynamic objects to work with Windows Firewall COM API without direct type references.
+        // --- Service-specific Firewall Rules (COM API via dynamic) ---
         // COM Enums: NET_FW_RULE_DIRECTION_IN=1, NET_FW_RULE_DIRECTION_OUT=2
         // NET_FW_ACTION_BLOCK=0, NET_FW_ACTION_ALLOW=1
 
         /// <summary>
         /// Adds or updates a service firewall rule to block/allow network access.
         /// </summary>
-        /// <param name="serviceName">The actual service name (e.g., "Spooler").</param>
-        /// <param name="allow">True to allow, false to block.</param>
-        /// <param name="direction">1 for Inbound, 2 for Outbound.</param>
-        /// <returns>True if successful, false otherwise.</returns>
         public bool AddOrUpdateServiceRule(string serviceName, bool allow, int direction)
         {
             string directionSuffix = direction == 1 ? "In" : "Out";
             string ruleName = $"{FirewallRulePrefix}Service_{serviceName}_{directionSuffix}";
             try
             {
-                Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
-                dynamic firewallPolicy = Activator.CreateInstance(policyType);
+                Type? policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+                if (policyType == null) return false;
+                dynamic? firewallPolicy = Activator.CreateInstance(policyType);
+                if (firewallPolicy == null) return false;
 
                 // Remove existing rule with the same name
-                var existingRule = GetServiceRuleByName(firewallPolicy, ruleName);
-                if (existingRule != null)
-                {
-                    firewallPolicy.Rules.Remove(ruleName);
-                }
+                try { firewallPolicy.Rules.Remove(ruleName); }
+                catch { /* Rule doesn't exist yet, that's fine */ }
 
-                Type ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
-                dynamic newRule = Activator.CreateInstance(ruleType);
+                Type? ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
+                if (ruleType == null) return false;
+                dynamic? newRule = Activator.CreateInstance(ruleType);
+                if (newRule == null) return false;
+
                 newRule.Name = ruleName;
                 newRule.Description = $"AuraShield rule for service '{serviceName}'";
                 newRule.ServiceName = serviceName;
-                newRule.Action = allow ? 1 : 0; // 1 = ALLOW, 0 = BLOCK
-                newRule.Direction = direction; // 1 = IN, 2 = OUT
+                newRule.Action = allow ? 1 : 0;
+                newRule.Direction = direction;
                 newRule.Enabled = true;
-                newRule.InterfaceTypes = "All"; // Apply to all interface types
+                newRule.InterfaceTypes = "All";
 
                 firewallPolicy.Rules.Add(newRule);
-                System.Diagnostics.Debug.WriteLine($"{(allow ? "Allowed" : "Blocked")} service '{serviceName}' ({(direction == 1 ? "Inbound" : "Outbound")}) via firewall rule '{newRule.Name}'.");
                 return true;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Firewall access denied. Run as administrator. Error: {ex.Message}");
-                return false;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error adding/updating service firewall rule for {serviceName}: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Removes a service firewall rule.
-        /// </summary>
-        /// <param name="ruleName">The name of the rule to remove.</param>
-        /// <returns>True if successful, false otherwise.</returns>
-        public bool RemoveServiceRule(string ruleName)
-        {
-            try
-            {
-                Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
-                dynamic firewallPolicy = Activator.CreateInstance(policyType);
-
-                firewallPolicy.Rules.Remove(ruleName);
-                System.Diagnostics.Debug.WriteLine($"Removed service firewall rule '{ruleName}'.");
-                return true;
-            }
-            catch (System.IO.FileNotFoundException)
-            {
-                System.Diagnostics.Debug.WriteLine($"Service firewall rule '{ruleName}' not found.");
-                return true; // Consider successful if rule doesn't exist
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Firewall access denied. Run as administrator. Error: {ex.Message}");
-                return false;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error removing service firewall rule '{ruleName}': {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Error managing service firewall rule for {serviceName}: {ex.Message}");
                 return false;
             }
         }
@@ -217,10 +143,12 @@ namespace AuraShield.Services
         {
             try
             {
-                Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
-                dynamic firewallPolicy = Activator.CreateInstance(policyType);
+                Type? policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+                if (policyType == null) return false;
+                dynamic? firewallPolicy = Activator.CreateInstance(policyType);
+                if (firewallPolicy == null) return false;
 
-                var ruleNamesToRemove = new System.Collections.Generic.List<string>();
+                var ruleNamesToRemove = new List<string>();
                 foreach (dynamic rule in firewallPolicy.Rules)
                 {
                     string name = (string)rule.Name;
@@ -234,14 +162,8 @@ namespace AuraShield.Services
                 foreach (string name in ruleNamesToRemove)
                 {
                     firewallPolicy.Rules.Remove(name);
-                    System.Diagnostics.Debug.WriteLine($"Removed service firewall rule '{name}'.");
                 }
                 return true;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Firewall access denied. Run as administrator. Error: {ex.Message}");
-                return false;
             }
             catch (Exception ex)
             {
@@ -251,56 +173,45 @@ namespace AuraShield.Services
         }
 
         /// <summary>
-        /// Checks if a service is currently blocked by an AuraShield firewall rule.
+        /// Batch method: scans all firewall rules once and returns the set of service names
+        /// that have active AuraShield block rules. O(rules) instead of O(services * rules).
         /// </summary>
-        /// <param name="serviceName">The actual service name.</param>
-        /// <returns>True if blocked, false otherwise.</returns>
-        public bool IsServiceBlocked(string serviceName)
+        public HashSet<string> GetAllBlockedServiceNames()
         {
+            var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
-                dynamic firewallPolicy = Activator.CreateInstance(policyType);
+                Type? policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+                if (policyType == null) return blocked;
+                dynamic? firewallPolicy = Activator.CreateInstance(policyType);
+                if (firewallPolicy == null) return blocked;
 
                 foreach (dynamic rule in firewallPolicy.Rules)
                 {
-                    if (((string)rule.Name).StartsWith(FirewallRulePrefix) &&
-                        ((string)rule.ServiceName).Equals(serviceName, StringComparison.OrdinalIgnoreCase) &&
-                        ((int)rule.Action) == 0 && // 0 = BLOCK
+                    string name = (string)rule.Name;
+                    if (name.StartsWith(FirewallRulePrefix) &&
+                        ((int)rule.Action) == 0 &&
                         ((bool)rule.Enabled))
                     {
-                        return true;
+                        string serviceName = (string)rule.ServiceName;
+                        if (!string.IsNullOrEmpty(serviceName))
+                            blocked.Add(serviceName);
                     }
                 }
-                return false;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking service firewall status for {serviceName}: {ex.Message}");
-                return false; // Assume not blocked on error
+                System.Diagnostics.Debug.WriteLine($"Error scanning blocked services: {ex.Message}");
             }
+            return blocked;
         }
 
         /// <summary>
-        /// Helper to get a service rule by name.
+        /// Returns the count of blocked services (unique service names with active block rules).
         /// </summary>
-        private dynamic GetServiceRuleByName(dynamic policy, string ruleName)
+        public int GetBlockedServiceCount()
         {
-            try
-            {
-                foreach (dynamic rule in policy.Rules)
-                {
-                    if (((string)rule.Name) == ruleName)
-                    {
-                        return rule;
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore errors and return null
-            }
-            return null;
+            return GetAllBlockedServiceNames().Count;
         }
     }
 }

@@ -6,87 +6,107 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer>
-        <StackPanel Spacing="20" Margin="24">
+    <Grid RowDefinitions="*, Auto">
+        <!-- Main scrollable content -->
+        <ScrollViewer Grid.Row="0" Padding="32,28,32,16">
+            <StackPanel Spacing="24">
 
-            <!-- Header -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="AuraShield" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock Text="Windows Service Firewall Manager"
-                           Style="{StaticResource BodyTextBlockStyle}" Opacity="0.7" />
-            </StackPanel>
+                <!-- Header -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="AuraShield" Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock Text="Windows Service Firewall Manager"
+                               Style="{StaticResource BodyTextBlockStyle}" Opacity="0.7" />
+                </StackPanel>
 
-            <!-- Status Cards -->
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
-                <!-- Protection Status -->
-                <Border Grid.Column="0" CornerRadius="8" Padding="16"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                    <StackPanel Spacing="8">
-                        <FontIcon Glyph="&#xE72E;" FontSize="28" Foreground="{StaticResource PrimaryBrush}" />
-                        <TextBlock Text="Protection" FontWeight="SemiBold" />
-                        <TextBlock x:Name="ProtectionStatusText" Text="Active" Opacity="0.7" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Blocked Services -->
-                <Border Grid.Column="1" CornerRadius="8" Padding="16"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                    <StackPanel Spacing="8">
-                        <FontIcon Glyph="&#xE8F9;" FontSize="28" Foreground="{StaticResource PrimaryBrush}" />
-                        <TextBlock Text="Blocked Services" FontWeight="SemiBold" />
-                        <TextBlock x:Name="BlockedCountText" Text="0 services" Opacity="0.7" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Theme -->
-                <Border Grid.Column="2" CornerRadius="8" Padding="16"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                    <StackPanel Spacing="8">
-                        <FontIcon Glyph="&#xE790;" FontSize="28" Foreground="{StaticResource PrimaryBrush}" />
-                        <TextBlock Text="Theme" FontWeight="SemiBold" />
-                        <TextBlock x:Name="ThemeStatusText" Text="System Default" Opacity="0.7" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <!-- Quick Actions -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Quick Actions" Style="{StaticResource SubtitleTextBlockStyle}" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12">
-                    <Button Grid.Column="0" HorizontalAlignment="Stretch"
-                            Style="{StaticResource PrimaryAction}"
-                            Click="NavigateFirewall_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="ProtectedDocument" />
-                            <TextBlock Text="Manage Firewall Rules" />
-                        </StackPanel>
+                <!-- Status Cards (Clickable) -->
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                    <!-- Protection Status -->
+                    <Button Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Click="ProtectionCard_Click"
+                            Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="8">
+                        <Border CornerRadius="8" Padding="20"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xE72E;" FontSize="28" Foreground="{StaticResource PrimaryBrush}" />
+                                <TextBlock Text="Protection" FontWeight="SemiBold" />
+                                <TextBlock Text="{x:Bind ViewModel.ProtectionStatus, Mode=OneWay}" Opacity="0.7" />
+                            </StackPanel>
+                        </Border>
                     </Button>
-                    <Button Grid.Column="1" HorizontalAlignment="Stretch"
-                            Style="{StaticResource PrimaryAction}"
-                            Click="NavigateSettings_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="Setting" />
-                            <TextBlock Text="Theme Settings" />
-                        </StackPanel>
+
+                    <!-- Blocked Services -->
+                    <Button Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Click="BlockedCard_Click"
+                            Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="8">
+                        <Border CornerRadius="8" Padding="20"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xE8F9;" FontSize="28" Foreground="{StaticResource PrimaryBrush}" />
+                                <TextBlock Text="Blocked Services" FontWeight="SemiBold" />
+                                <TextBlock Text="{x:Bind ViewModel.BlockedCountText, Mode=OneWay}" Opacity="0.7" />
+                            </StackPanel>
+                        </Border>
+                    </Button>
+
+                    <!-- Theme -->
+                    <Button Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Click="ThemeCard_Click"
+                            Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="8">
+                        <Border CornerRadius="8" Padding="20"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xE790;" FontSize="28" Foreground="{StaticResource PrimaryBrush}" />
+                                <TextBlock Text="Theme" FontWeight="SemiBold" />
+                                <TextBlock Text="{x:Bind ViewModel.ThemeStatusText, Mode=OneWay}" Opacity="0.7" />
+                            </StackPanel>
+                        </Border>
                     </Button>
                 </Grid>
-            </StackPanel>
 
-            <!-- About -->
-            <Border CornerRadius="8" Padding="16"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="About" FontWeight="SemiBold" />
-                    <TextBlock TextWrapping="Wrap" Opacity="0.7"
-                               Text="AuraShield lets you monitor Windows services and manage their network access through firewall rules. Block or allow individual service connections with a single toggle." />
-                    <TextBlock Text="Version 1.0.1" Opacity="0.5" FontSize="12" Margin="0,8,0,0" />
+                <!-- Quick Actions -->
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Quick Actions" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12">
+                        <Button Grid.Column="0" HorizontalAlignment="Stretch"
+                                Style="{StaticResource PrimaryAction}"
+                                Padding="16,14"
+                                Click="NavigateFirewall_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <SymbolIcon Symbol="ProtectedDocument" />
+                                <TextBlock Text="Manage Firewall Rules" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" HorizontalAlignment="Stretch"
+                                Style="{StaticResource PrimaryAction}"
+                                Padding="16,14"
+                                Click="NavigateSettings_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <SymbolIcon Symbol="Setting" />
+                                <TextBlock Text="Theme Settings" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
-            </Border>
 
-        </StackPanel>
-    </ScrollViewer>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- About section pinned at bottom -->
+        <Border Grid.Row="1" CornerRadius="8" Padding="16" Margin="32,0,32,24"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <StackPanel Spacing="4">
+                <TextBlock Text="About" FontWeight="SemiBold" />
+                <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                           Text="AuraShield lets you monitor Windows services and manage their network access through firewall rules. Block or allow individual service connections with a single toggle." />
+                <TextBlock Text="Version 1.1.0" Opacity="0.5" FontSize="12" Margin="0,8,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
 </Page>

@@ -1,9 +1,9 @@
 #nullable enable
-using Microsoft.UI; // Added for Colors, WindowId
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Windowing;
+using Microsoft.Win32;
 using Windows.UI.ViewManagement;
-using Windows.UI; // For UIColorType.Background
 using WinRT.Interop;
 using System;
 using System.Collections.Generic;
@@ -14,7 +14,7 @@ namespace AuraShield.Services
 {
     public enum AppTheme
     {
-        Default, // Follow system theme
+        Default,
         Light,
         Dark
     }
@@ -25,6 +25,15 @@ namespace AuraShield.Services
         private const string IsScheduleEnabledKey = "IsScheduleEnabled";
         private const string DarkModeStartTimeKey = "DarkModeStartTime";
         private const string DarkModeEndTimeKey = "DarkModeEndTime";
+        private const string ScheduleModeKey = "ScheduleMode";
+        private const string LocationLatKey = "LocationLat";
+        private const string LocationLonKey = "LocationLon";
+        private const string LocationNameKey = "LocationName";
+        private const string CachedSunriseKey = "CachedSunrise";
+        private const string CachedSunsetKey = "CachedSunset";
+        private const string CachedSunDateKey = "CachedSunDate";
+
+        private static readonly object _lock = new();
 
         private static readonly string SettingsFilePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -33,26 +42,64 @@ namespace AuraShield.Services
 
         private static Dictionary<string, string> LoadSettings()
         {
-            try
+            lock (_lock)
             {
-                if (File.Exists(SettingsFilePath))
+                try
                 {
-                    string json = File.ReadAllText(SettingsFilePath);
-                    return JsonSerializer.Deserialize<Dictionary<string, string>>(json)
-                           ?? new Dictionary<string, string>();
+                    if (File.Exists(SettingsFilePath))
+                    {
+                        string json = File.ReadAllText(SettingsFilePath);
+                        return JsonSerializer.Deserialize<Dictionary<string, string>>(json)
+                               ?? new Dictionary<string, string>();
+                    }
                 }
+                catch { }
+                return new Dictionary<string, string>();
             }
-            catch
-            {
-                // If the file is corrupted, start fresh
-            }
-            return new Dictionary<string, string>();
         }
 
         private static void SaveSetting(string key, string value)
         {
-            var settings = LoadSettings();
-            settings[key] = value;
+            lock (_lock)
+            {
+                SaveSettingsInternal(new Dictionary<string, string> { { key, value } });
+            }
+        }
+
+        private static void SaveMultiple(Dictionary<string, string> updates)
+        {
+            lock (_lock)
+            {
+                SaveSettingsInternal(updates);
+            }
+        }
+
+        private static void SaveSettingsInternal(Dictionary<string, string> updates)
+        {
+            // Caller must hold _lock
+            Dictionary<string, string> settings;
+            try
+            {
+                if (File.Exists(SettingsFilePath))
+                {
+                    string existingJson = File.ReadAllText(SettingsFilePath);
+                    settings = JsonSerializer.Deserialize<Dictionary<string, string>>(existingJson)
+                               ?? new Dictionary<string, string>();
+                }
+                else
+                {
+                    settings = new Dictionary<string, string>();
+                }
+            }
+            catch
+            {
+                settings = new Dictionary<string, string>();
+            }
+
+            foreach (var kvp in updates)
+            {
+                settings[kvp.Key] = kvp.Value;
+            }
 
             string? directory = Path.GetDirectoryName(SettingsFilePath);
             if (directory != null && !Directory.Exists(directory))
@@ -70,95 +117,148 @@ namespace AuraShield.Services
             return settings.TryGetValue(key, out string? value) ? value : null;
         }
 
-        /// <summary>
-        /// Gets the currently saved theme preference.
-        /// </summary>
+        // --- Theme ---
         public static AppTheme GetSavedTheme()
         {
             string? themeValue = GetSetting(ThemeSettingKey);
             if (themeValue != null && Enum.TryParse(themeValue, out AppTheme theme))
-            {
                 return theme;
-            }
-            return AppTheme.Default; // Default to system theme if not set or invalid
+            return AppTheme.Default;
         }
 
-        /// <summary>
-        /// Saves the theme preference.
-        /// </summary>
         public static void SaveTheme(AppTheme theme)
         {
             SaveSetting(ThemeSettingKey, theme.ToString());
         }
 
-        /// <summary>
-        /// Gets whether scheduled theme change is enabled.
-        /// </summary>
+        // --- Schedule Enable ---
         public static bool GetIsScheduleEnabled()
         {
             string? value = GetSetting(IsScheduleEnabledKey);
             if (value != null && bool.TryParse(value, out bool isEnabled))
-            {
                 return isEnabled;
-            }
-            return false; // Default to disabled
+            return false;
         }
 
-        /// <summary>
-        /// Saves whether scheduled theme change is enabled.
-        /// </summary>
         public static void SaveIsScheduleEnabled(bool isEnabled)
         {
             SaveSetting(IsScheduleEnabledKey, isEnabled.ToString());
         }
 
-        /// <summary>
-        /// Gets the saved dark mode start time.
-        /// </summary>
+        // --- Schedule Mode ---
+        public static string GetScheduleMode()
+        {
+            return GetSetting(ScheduleModeKey) ?? "Manual";
+        }
+
+        public static void SaveScheduleMode(string mode)
+        {
+            SaveSetting(ScheduleModeKey, mode);
+        }
+
+        // --- Dark Mode Times ---
         public static TimeSpan GetDarkModeStartTime()
         {
             string? value = GetSetting(DarkModeStartTimeKey);
             if (value != null && TimeSpan.TryParse(value, out TimeSpan time))
-            {
                 return time;
-            }
-            return new TimeSpan(18, 0, 0); // Default to 6 PM
+            return new TimeSpan(18, 0, 0);
         }
 
-        /// <summary>
-        /// Saves the dark mode start time.
-        /// </summary>
         public static void SaveDarkModeStartTime(TimeSpan time)
         {
             SaveSetting(DarkModeStartTimeKey, time.ToString());
         }
 
-        /// <summary>
-        /// Gets the saved dark mode end time.
-        /// </summary>
         public static TimeSpan GetDarkModeEndTime()
         {
             string? value = GetSetting(DarkModeEndTimeKey);
             if (value != null && TimeSpan.TryParse(value, out TimeSpan time))
-            {
                 return time;
-            }
-            return new TimeSpan(6, 0, 0); // Default to 6 AM
+            return new TimeSpan(6, 0, 0);
         }
 
-        /// <summary>
-        /// Saves the dark mode end time.
-        /// </summary>
         public static void SaveDarkModeEndTime(TimeSpan time)
         {
             SaveSetting(DarkModeEndTimeKey, time.ToString());
         }
 
-        /// <summary>
-        /// Applies the specified theme. At startup (before window creation), sets
-        /// Application.RequestedTheme. At runtime, sets the theme on the window's
-        /// root FrameworkElement and updates the title bar.
-        /// </summary>
+        // --- Location ---
+        public static (double lat, double lon, string name) GetSavedLocation()
+        {
+            string? latStr = GetSetting(LocationLatKey);
+            string? lonStr = GetSetting(LocationLonKey);
+            string name = GetSetting(LocationNameKey) ?? string.Empty;
+
+            if (latStr != null && lonStr != null &&
+                double.TryParse(latStr, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double lat) &&
+                double.TryParse(lonStr, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double lon))
+            {
+                return (lat, lon, name);
+            }
+            return (0, 0, string.Empty);
+        }
+
+        public static void SaveLocation(double lat, double lon, string name)
+        {
+            SaveMultiple(new Dictionary<string, string>
+            {
+                { LocationLatKey, lat.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                { LocationLonKey, lon.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                { LocationNameKey, name }
+            });
+        }
+
+        // --- Cached Sun Times ---
+        public static (TimeSpan sunrise, TimeSpan sunset, DateTime date) GetCachedSunTimes()
+        {
+            string? sunriseStr = GetSetting(CachedSunriseKey);
+            string? sunsetStr = GetSetting(CachedSunsetKey);
+            string? dateStr = GetSetting(CachedSunDateKey);
+
+            if (sunriseStr != null && sunsetStr != null && dateStr != null &&
+                TimeSpan.TryParse(sunriseStr, out TimeSpan sunrise) &&
+                TimeSpan.TryParse(sunsetStr, out TimeSpan sunset) &&
+                DateTime.TryParse(dateStr, out DateTime date))
+            {
+                return (sunrise, sunset, date);
+            }
+            return (TimeSpan.Zero, TimeSpan.Zero, DateTime.MinValue);
+        }
+
+        public static void SaveCachedSunTimes(TimeSpan sunrise, TimeSpan sunset, DateTime date)
+        {
+            SaveMultiple(new Dictionary<string, string>
+            {
+                { CachedSunriseKey, sunrise.ToString() },
+                { CachedSunsetKey, sunset.ToString() },
+                { CachedSunDateKey, date.ToString("yyyy-MM-dd") }
+            });
+        }
+
+        // --- Windows System Theme ---
+        public static void SetWindowsSystemTheme(bool isDark)
+        {
+            try
+            {
+                int value = isDark ? 0 : 1;
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize", true);
+                if (key != null)
+                {
+                    key.SetValue("AppsUseLightTheme", value, RegistryValueKind.DWord);
+                    key.SetValue("SystemUsesLightTheme", value, RegistryValueKind.DWord);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error setting Windows system theme: {ex.Message}");
+            }
+        }
+
+        // --- App Theme Application ---
         public static void SetApplicationTheme(AppTheme theme)
         {
             if (App.Current is not App app) return;
@@ -167,42 +267,44 @@ namespace AuraShield.Services
             {
                 AppTheme.Light => ElementTheme.Light,
                 AppTheme.Dark => ElementTheme.Dark,
-                _ => GetSystemTheme()
+                _ => ElementTheme.Default
             };
 
             if (app.MainWindow?.Content is FrameworkElement rootElement)
             {
-                // Runtime: apply on root element (Application.RequestedTheme is immutable after window creation)
                 rootElement.RequestedTheme = elementTheme;
                 SetTitleBarTheme(app.MainWindow);
             }
             else
             {
-                // Startup: set on Application before window is created
-                app.RequestedTheme = elementTheme == ElementTheme.Dark
-                    ? ApplicationTheme.Dark
-                    : ApplicationTheme.Light;
+                if (theme == AppTheme.Dark)
+                    app.RequestedTheme = ApplicationTheme.Dark;
+                else if (theme == AppTheme.Light)
+                    app.RequestedTheme = ApplicationTheme.Light;
             }
         }
 
-        /// <summary>
-        /// Gets the current system theme (Light or Dark).
-        /// </summary>
-        public static ElementTheme GetSystemTheme()
+        public static bool IsSystemDarkTheme()
         {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                if (key != null)
+                {
+                    object? val = key.GetValue("AppsUseLightTheme");
+                    if (val is int intVal)
+                        return intVal == 0;
+                }
+            }
+            catch { }
+
             var uiSettings = new UISettings();
             var color = uiSettings.GetColorValue(UIColorType.Background);
-
-            // Using luminance to determine if the background color is dark or light
             double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255;
-
-            return luminance < 0.5 ? ElementTheme.Dark : ElementTheme.Light;
+            return luminance < 0.5;
         }
 
-        /// <summary>
-        /// Applies the current application theme to the window title bar.
-        /// </summary>
-        /// <param name="window">The active WinUI window.</param>
         public static void SetTitleBarTheme(Window window)
         {
             if (window == null) return;
@@ -216,11 +318,18 @@ namespace AuraShield.Services
                 var titleBar = appWindow.TitleBar;
                 titleBar.ExtendsContentIntoTitleBar = true;
 
-                // Derive theme from the root element (reflects runtime changes)
-                // rather than Application.RequestedTheme (which is immutable after startup)
-                bool isDark = window.Content is FrameworkElement root
-                    ? root.RequestedTheme == ElementTheme.Dark
-                    : (App.Current as App)?.RequestedTheme == ApplicationTheme.Dark;
+                bool isDark;
+                if (window.Content is FrameworkElement root)
+                {
+                    if (root.RequestedTheme == ElementTheme.Default)
+                        isDark = IsSystemDarkTheme();
+                    else
+                        isDark = root.RequestedTheme == ElementTheme.Dark;
+                }
+                else
+                {
+                    isDark = (App.Current as App)?.RequestedTheme == ApplicationTheme.Dark;
+                }
 
                 titleBar.PreferredTheme = isDark ? TitleBarTheme.Dark : TitleBarTheme.Light;
                 titleBar.ButtonBackgroundColor = Colors.Transparent;

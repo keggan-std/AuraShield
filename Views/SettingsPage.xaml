@@ -6,8 +6,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer>
-        <StackPanel Spacing="16" Margin="24">
+    <ScrollViewer Padding="32,28,32,24">
+        <StackPanel Spacing="16">
             <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
 
             <!-- Theme Selection -->
@@ -22,18 +22,61 @@
                 </RadioButtons>
             </StackPanel>
 
-            <!-- Schedule -->
+            <!-- Windows Theme Color Schedule -->
             <StackPanel Spacing="8" Margin="0,8,0,0">
-                <TextBlock Text="Theme Schedule" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock Text="Windows Theme Color" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <ToggleSwitch Header="Enable Scheduled Theme Change"
                               IsOn="{x:Bind ViewModel.IsScheduleEnabled, Mode=TwoWay}" />
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                    <TimePicker Header="Dark Mode Start Time"
-                                SelectedTime="{x:Bind ViewModel.DarkModeStartTime, Mode=TwoWay}"
-                                IsEnabled="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}" />
-                    <TimePicker Header="Dark Mode End Time"
-                                SelectedTime="{x:Bind ViewModel.DarkModeEndTime, Mode=TwoWay}"
-                                IsEnabled="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}" />
+
+                <!-- Schedule Mode -->
+                <StackPanel Spacing="8"
+                            Visibility="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}">
+                    <RadioButtons x:Name="ScheduleModeRadio"
+                                  Header="Schedule Mode"
+                                  SelectionChanged="ScheduleMode_SelectionChanged">
+                        <RadioButton Content="Manual (set times)" />
+                        <RadioButton Content="Auto (Sunrise / Sunset)" />
+                    </RadioButtons>
+
+                    <!-- Manual Times -->
+                    <StackPanel Orientation="Horizontal" Spacing="16"
+                                x:Name="ManualTimesPanel">
+                        <TimePicker Header="Dark Mode Start Time"
+                                    SelectedTime="{x:Bind ViewModel.DarkModeStartTime, Mode=TwoWay}"
+                                    IsEnabled="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}" />
+                        <TimePicker Header="Dark Mode End Time"
+                                    SelectedTime="{x:Bind ViewModel.DarkModeEndTime, Mode=TwoWay}"
+                                    IsEnabled="{x:Bind ViewModel.IsScheduleEnabled, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <!-- Sunrise/Sunset Location Card -->
+                    <Border x:Name="LocationCard" CornerRadius="8" Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            Visibility="Collapsed">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Location" FontWeight="SemiBold"/>
+                            <TextBlock Text="{x:Bind ViewModel.LocationDisplayName, Mode=OneWay}"
+                                       Opacity="0.7"/>
+                            <Button Content="Detect My Location"
+                                    Command="{x:Bind ViewModel.DetectLocationCommand}"
+                                    Style="{StaticResource PrimaryAction}"/>
+                            <ProgressBar IsIndeterminate="True"
+                                         Visibility="{x:Bind ViewModel.IsDetectingLocation, Mode=OneWay}"/>
+                            <Grid ColumnDefinitions="*, *" ColumnSpacing="16" Margin="0,4,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Sunrise" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{x:Bind ViewModel.SunriseTimeText, Mode=OneWay}"
+                                               FontSize="20"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Sunset" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{x:Bind ViewModel.SunsetTimeText, Mode=OneWay}"
+                                               FontSize="20"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </StackPanel>
         </StackPanel>

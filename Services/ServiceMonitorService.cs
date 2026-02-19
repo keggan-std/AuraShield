@@ -1,9 +1,10 @@
+#nullable enable
 using AuraShield.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
-using System.Management; // For WMI
+using System.IO;
+using System.Management;
 using System.ServiceProcess;
 using System.Threading.Tasks;
 
@@ -11,115 +12,110 @@ namespace AuraShield.Services
 {
     public class ServiceMonitorService
     {
-        /// <summary>
-        /// Retrieves a list of all installed Windows services with their process and parent process information.
-        /// </summary>
-        /// <returns>A list of ServiceInfo objects.</returns>
         public async Task<List<ServiceInfo>> GetServiceInformationAsync()
         {
-            return await Task.Run(() => GetServiceInformation());
+            return await Task.Run(GetServiceInformation);
         }
 
-        private List<ServiceInfo> GetServiceInformation()
+        private static List<ServiceInfo> GetServiceInformation()
         {
-            List<ServiceInfo> serviceList = new List<ServiceInfo>();
+            var serviceList = new List<ServiceInfo>();
+            var companyCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-            // Get all services installed on the computer
-            ServiceController[] services = ServiceController.GetServices();
-
-            foreach (ServiceController service in services)
+            try
             {
-                ServiceInfo currentServiceInfo = new ServiceInfo
+                string query = "SELECT Name, DisplayName, ProcessId, State, StartMode, Description, PathName FROM Win32_Service";
+                using var searcher = new ManagementObjectSearcher(query);
+                foreach (ManagementObject mo in searcher.Get())
                 {
-                    ServiceName = service.ServiceName,
-                    DisplayName = service.DisplayName,
-                    Status = service.Status
-                };
-
-                try
-                {
-                    // Use WMI to get the Process ID (PID) for the service
-                    string query = $"SELECT ProcessId FROM Win32_Service WHERE Name = '{service.ServiceName}'";
-                    using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(query))
+                    using (mo) // Dispose each ManagementObject
                     {
-                        foreach (ManagementObject managementObject in searcher.Get())
-                        {
-                            uint processId = (uint)managementObject["ProcessId"];
+                        string serviceName = mo["Name"]?.ToString() ?? string.Empty;
+                        string displayName = mo["DisplayName"]?.ToString() ?? string.Empty;
+                        uint processId = mo["ProcessId"] != null ? (uint)mo["ProcessId"] : 0;
+                        string state = mo["State"]?.ToString() ?? "Unknown";
+                        string startMode = mo["StartMode"]?.ToString() ?? string.Empty;
+                        string description = mo["Description"]?.ToString() ?? string.Empty;
+                        string pathName = mo["PathName"]?.ToString() ?? string.Empty;
 
-                            if (processId > 0)
+                        string exePath = ParseExecutablePath(pathName);
+
+                        // Cache FileVersionInfo by exe path to avoid repeated disk I/O
+                        string companyName = string.Empty;
+                        if (!string.IsNullOrEmpty(exePath))
+                        {
+                            if (companyCache.TryGetValue(exePath, out string? cached))
+                            {
+                                companyName = cached;
+                            }
+                            else if (File.Exists(exePath))
                             {
                                 try
                                 {
-                                    Process process = Process.GetProcessById((int)processId);
-                                    currentServiceInfo.ProcessId = process.Id;
-                                    currentServiceInfo.ProcessName = process.ProcessName;
-                                    currentServiceInfo.ExecutablePath = process.MainModule?.FileName ?? "N/A";
-
-                                    // Attempt to find the parent process
-                                    currentServiceInfo.ParentProcessId = GetParentProcessId(process);
-                                    if (currentServiceInfo.ParentProcessId > 0)
-                                    {
-                                        try
-                                        {
-                                            Process parentProcess = Process.GetProcessById(currentServiceInfo.ParentProcessId);
-                                            currentServiceInfo.ParentProcessName = parentProcess.ProcessName;
-                                        }
-                                        catch (ArgumentException) { /* Parent process might have exited */ }
-                                        catch (InvalidOperationException) { /* Access denied to parent process */ }
-                                    }
+                                    var versionInfo = FileVersionInfo.GetVersionInfo(exePath);
+                                    companyName = versionInfo.CompanyName ?? string.Empty;
                                 }
-                                catch (ArgumentException)
-                                {
-                                    // Process might have terminated between WMI query and GetProcessById
-                                    currentServiceInfo.ProcessId = 0;
-                                    currentServiceInfo.ProcessName = "Terminated";
-                                }
-                                catch (InvalidOperationException)
-                                {
-                                    // Access denied to process information
-                                    currentServiceInfo.ProcessName = "Access Denied";
-                                }
+                                catch { }
+                                companyCache[exePath] = companyName;
                             }
-                            break; // Only need the first ProcessId if multiple are returned (unlikely for service)
                         }
+
+                        ServiceControllerStatus status = state switch
+                        {
+                            "Running" => ServiceControllerStatus.Running,
+                            "Stopped" => ServiceControllerStatus.Stopped,
+                            "Paused" => ServiceControllerStatus.Paused,
+                            "Start Pending" => ServiceControllerStatus.StartPending,
+                            "Stop Pending" => ServiceControllerStatus.StopPending,
+                            "Continue Pending" => ServiceControllerStatus.ContinuePending,
+                            "Pause Pending" => ServiceControllerStatus.PausePending,
+                            _ => ServiceControllerStatus.Stopped
+                        };
+
+                        serviceList.Add(new ServiceInfo
+                        {
+                            ServiceName = serviceName,
+                            DisplayName = displayName,
+                            Status = status,
+                            ProcessId = (int)processId,
+                            ExecutablePath = exePath,
+                            StartMode = startMode,
+                            Description = description,
+                            CompanyName = companyName,
+                            ImagePath = pathName,
+                            Importance = ServiceImportanceService.Classify(serviceName)
+                        });
                     }
                 }
-                catch (ManagementException ex)
-                {
-                    // WMI error (e.g., service not found by WMI, or permissions)
-                    currentServiceInfo.ProcessName = $"WMI Error: {ex.Message}";
-                }
-                catch (Exception ex)
-                {
-                    // General unexpected error
-                    currentServiceInfo.ProcessName = $"Error: {ex.Message}";
-                }
-
-                serviceList.Add(currentServiceInfo);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error querying services via WMI: {ex.Message}");
             }
 
             return serviceList;
         }
 
-        /// <summary>
-        /// Gets the parent process ID of a given process.
-        /// </summary>
-        /// <param name="process">The process to find the parent of.</param>
-        /// <returns>The parent process ID, or 0 if not found.</returns>
-        private int GetParentProcessId(Process process)
+        private static string ParseExecutablePath(string pathName)
         {
-            try
+            if (string.IsNullOrWhiteSpace(pathName)) return string.Empty;
+
+            if (pathName.StartsWith('"'))
             {
-                using (ManagementObject mo = new ManagementObject($"win32_process.Handle='{process.Id}'"))
+                int endQuote = pathName.IndexOf('"', 1);
+                if (endQuote > 1)
                 {
-                    mo.Get();
-                    return Convert.ToInt32(mo["ParentProcessId"]);
+                    return pathName.Substring(1, endQuote - 1);
                 }
             }
-            catch (Exception)
+
+            int exeIndex = pathName.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            if (exeIndex > 0)
             {
-                return 0;
+                return pathName[..(exeIndex + 4)];
             }
+
+            return pathName.Trim();
         }
     }
 }

@@ -1,8 +1,9 @@
+#nullable enable
 using AuraShield.Models;
 using AuraShield.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using WindowsFirewallHelper; // For FirewallDirection
+using System.ComponentModel;
 
 namespace AuraShield.Views
 {
@@ -13,30 +14,85 @@ namespace AuraShield.Views
         public FirewallPage()
         {
             this.InitializeComponent();
-            ViewModel = new FirewallViewModel();
+            ViewModel = FirewallViewModel.Instance;
             this.DataContext = ViewModel;
+            this.Loaded += FirewallPage_Loaded;
+            this.Unloaded += FirewallPage_Unloaded;
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
-        private void ServiceBlockingToggle_Toggled(object sender, RoutedEventArgs e)
+        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            ToggleSwitch toggleSwitch = sender as ToggleSwitch;
-            if (toggleSwitch != null)
+            if (e.PropertyName == nameof(ViewModel.AllowedDisplayItems) ||
+                e.PropertyName == nameof(ViewModel.BlockedDisplayItems))
             {
-                ServiceInfo service = toggleSwitch.DataContext as ServiceInfo;
-                if (service != null)
-                {
-                    if (toggleSwitch.IsOn)
-                    {
-                        // Block the service (Outbound and Inbound)
-                        ViewModel.BlockServiceCommand.Execute(service);
-                    }
-                    else
-                    {
-                        // Unblock the service
-                        ViewModel.UnblockServiceCommand.Execute(service);
-                    }
-                }
+                UpdateCountLabels();
             }
+        }
+
+        private void FirewallPage_Loaded(object sender, RoutedEventArgs e)
+        {
+            _ = LoadAsync();
+        }
+
+        private async System.Threading.Tasks.Task LoadAsync()
+        {
+            await ViewModel.EnsureLoadedAsync();
+            UpdateCountLabels();
+        }
+
+        private void FirewallPage_Unloaded(object sender, RoutedEventArgs e)
+        {
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+        {
+            ViewModel.SearchText = sender.Text;
+            UpdateCountLabels();
+        }
+
+        private void UpdateCountLabels()
+        {
+            AllowedCountText.Text = $"({ViewModel.AllowedDisplayItems.Count})";
+            BlockedSectionCountText.Text = $"({ViewModel.BlockedDisplayItems.Count})";
+        }
+
+        private void ServiceToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            // Guard: skip events fired during RebuildDisplayItems collection replacement
+            if (ViewModel.IsRebuilding) return;
+            if (sender is ToggleSwitch toggle && toggle.DataContext is ServiceInfo service)
+            {
+                ViewModel.ToggleServiceBlockCommand.Execute(service);
+            }
+        }
+
+        private void GroupToggle_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel.IsRebuilding) return;
+            if (sender is ToggleSwitch toggle && toggle.DataContext is ServiceGroupInfo group)
+            {
+                ViewModel.ToggleGroupBlockCommand.Execute(group);
+            }
+        }
+    }
+
+    public class FirewallItemTemplateSelector : DataTemplateSelector
+    {
+        public DataTemplate? ServiceTemplate { get; set; }
+        public DataTemplate? GroupTemplate { get; set; }
+
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            if (item is ServiceGroupInfo)
+                return GroupTemplate!;
+            return ServiceTemplate!;
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
         }
     }
 }

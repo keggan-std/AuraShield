@@ -1,21 +1,29 @@
 #nullable enable
-using System;
-using System.Diagnostics;
 using System.ServiceProcess;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AuraShield.Models
 {
+    public enum ServiceImportance
+    {
+        Unknown,
+        NeedsInternet,
+        Critical
+    }
+
     public partial class ServiceInfo : ObservableObject
     {
         public string ServiceName { get; set; }
         public string DisplayName { get; set; }
         public ServiceControllerStatus Status { get; set; }
         public int ProcessId { get; set; }
-        public string ProcessName { get; set; }
         public string ExecutablePath { get; set; }
-        public int ParentProcessId { get; set; }
-        public string ParentProcessName { get; set; }
+        public string StartMode { get; set; }
+        public string Description { get; set; }
+        public string CompanyName { get; set; }
+        public string ImagePath { get; set; }
+        public bool IsChildOfGroup { get; set; }
+        public ServiceImportance Importance { get; set; }
 
         [ObservableProperty]
         public partial bool IsBlocked { get; set; }
@@ -24,14 +32,12 @@ namespace AuraShield.Models
         {
             ServiceName = string.Empty;
             DisplayName = string.Empty;
-            ProcessName = string.Empty;
             ExecutablePath = string.Empty;
-            ParentProcessName = string.Empty;
-        }
-
-        public override string ToString()
-        {
-            return $"Service: {DisplayName} ({ServiceName}), Status: {Status}, PID: {ProcessId}, Process: {ProcessName}, Path: {ExecutablePath}, Parent PID: {ParentProcessId}, Parent: {ParentProcessName}, Blocked: {IsBlocked}";
+            StartMode = string.Empty;
+            Description = string.Empty;
+            CompanyName = string.Empty;
+            ImagePath = string.Empty;
+            Importance = ServiceImportance.Unknown;
         }
     }
 }

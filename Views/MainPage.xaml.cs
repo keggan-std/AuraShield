@@ -1,3 +1,4 @@
+#nullable enable
 using Microsoft.UI.Xaml.Controls;
 
 namespace AuraShield.Views
@@ -7,7 +8,6 @@ namespace AuraShield.Views
         public MainPage()
         {
             this.InitializeComponent();
-            // Select the first menu item (Home) on load
             NavView.SelectedItem = NavView.MenuItems[0];
         }
 
